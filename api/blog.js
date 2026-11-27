@@ -21,7 +21,7 @@ import { isVetted, applyLinkPolicy } from '../src/lib/link-policy.js';
 import { CATEGORY_SLUG_BY_DB, CATEGORIES } from '../src/lib/categories.js';
 
 const BLOG_URL = `${SITE}/blog`;
-const OG_IMG = `${SITE}/og-image.png`;
+const OG_IMG = `${SITE}/og-image.png?v=20261126`;
 const POST_FIELDS = 'id,startup_id,title,slug,content,excerpt,meta_description,keywords,author_name,published_at,updated_at,category';
 const INDEX_LIMIT = 100;
 

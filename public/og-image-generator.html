@@ -1,180 +1,174 @@
 <!DOCTYPE html>
 <html lang="en">
-
+<!--
+  Site-wide social image (og-image.png, 1200x630). Render with headless Chrome:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+      --window-size=1200,630 --virtual-time-budget=10000 --user-data-dir=<tmp> \
+      --screenshot=<out>.png "file://$PWD/public/og-image-generator.html?dr=48"
+  then copy the PNG to BOTH og-image.png and public/og-image.png and bump the
+  og:image ?v= cache-buster. ?dr= sets the Domain Rating shown (use the value in
+  site_config.domain_rating). Visual language matches the site: Inter, white/gray
+  surfaces, rust brand, violet for paid listings, medals for each day's top 3.
+-->
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SubmitHunt OG Image Generator</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <title>SubmitHunt social image</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --ink: #1c1917;
-      --muted: #78716c;
-      --paper: #fbf4ea;
-      --accent: #c2410c;
-      --accent-hi: #ea580c;
+      --bg: #fafafa;
+      --ink: #111827;
+      --muted: #6b7280;
+      --subtle: #9ca3af;
+      --line: #e5e7eb;
+      --rust: #c2410c;
+      --violet: #7c3aed;
     }
+    html, body { width: 1200px; height: 630px; background: var(--bg); }
+    body { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
 
-    .stage {
-      width: 1200px;
-      height: 630px;
-      position: relative;
-      overflow: hidden;
-      background: var(--paper);
-      font-family: 'IBM Plex Sans', -apple-system, 'Helvetica Neue', Arial, sans-serif;
-      color: var(--ink);
+    .stage { position: relative; width: 1200px; height: 630px; overflow: hidden; background: var(--bg); }
+    /* ---------- left ---------- */
+    .left { position: absolute; left: 72px; top: 64px; bottom: 98px; width: 560px; display: flex; flex-direction: column; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .mark {
+      width: 46px; height: 46px; border-radius: 13px; background: #fff;
+      border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(17,24,39,0.06);
+      display: flex; align-items: center; justify-content: center; font-size: 25px;
     }
-    /* warm glow + hairline framing */
-    .stage::before {
-      content: '';
-      position: absolute; inset: 0;
-      background: radial-gradient(90% 120% at 100% 0%, rgba(234,88,12,0.16), transparent 55%);
-      pointer-events: none;
-    }
-    .frame {
-      position: absolute; inset: 22px;
-      border: 1.5px solid rgba(28,25,23,0.14);
-      border-radius: 28px;
-      pointer-events: none;
-    }
-    .corner-tag {
-      position: absolute; right: 54px; bottom: 46px;
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 18px; font-weight: 600; letter-spacing: 0.04em;
-      color: var(--muted);
-    }
+    .wordmark { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 
-    /* ---------------- Left content ---------------- */
-    .content {
-      position: absolute;
-      left: 72px; top: 0; bottom: 0;
-      width: 640px;
-      display: flex; flex-direction: column; justify-content: center;
-      z-index: 3;
-    }
+    h1 { margin-top: 52px; font-size: 56px; line-height: 1.06; font-weight: 800; letter-spacing: -0.035em; }
+    .sub { margin-top: 22px; font-size: 22px; line-height: 1.45; color: var(--muted); max-width: 470px; }
 
-    .brand { display: flex; align-items: center; gap: 13px; margin-bottom: 34px; }
-    .brand .logo {
-      width: 52px; height: 52px; border-radius: 14px;
-      background: linear-gradient(135deg, #fb923c, #c2410c);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 26px; box-shadow: 0 8px 20px rgba(194,65,12,0.28);
+    .dr {
+      margin-top: auto; display: inline-flex; align-items: center; gap: 16px; align-self: flex-start;
+      background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 22px 14px 18px;
+      box-shadow: 0 1px 2px rgba(17,24,39,0.05);
     }
-    .brand .name { font-size: 27px; font-weight: 700; letter-spacing: -0.01em; }
-    .brand .name span { color: var(--accent); }
-    .brand .tag {
-      margin-left: 4px;
-      font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-      color: var(--accent); background: #fff3e9; border: 1px solid #fcd9bd;
-      padding: 4px 10px; border-radius: 999px;
-    }
+    .dr .num { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; color: var(--rust); line-height: 1; font-variant-numeric: tabular-nums; }
+    .dr .label { display: flex; flex-direction: column; gap: 3px; }
+    .dr .label b { font-size: 18px; font-weight: 700; }
+    .dr .label span { font-size: 15px; color: var(--muted); }
+    .dr .bar { width: 120px; height: 6px; border-radius: 99px; background: #f3f4f6; overflow: hidden; margin-top: 6px; }
+    .dr .bar i { display: block; height: 100%; background: #f97316; border-radius: 99px; }
 
-    .headline {
-      font-size: 68px; font-weight: 800; line-height: 1.02; letter-spacing: -0.03em;
-      margin: 0;
+    /* ---------- right: a launch board ---------- */
+    .board {
+      position: absolute; right: 60px; top: 106px; width: 456px;
+      background: #fff; border: 1px solid var(--line); border-radius: 22px; overflow: hidden;
+      box-shadow: 0 1px 2px rgba(17,24,39,0.05), 0 24px 60px -12px rgba(17,24,39,0.18);
     }
-    .headline em { font-style: normal; color: var(--accent); }
+    .board-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px 14px; }
+    .board-head b { font-size: 17px; font-weight: 700; }
+    .board-head span { font-size: 15px; color: var(--subtle); }
+    .row { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 20px 16px 14px; border-top: 1px solid var(--line); }
+    .row.premium { background: linear-gradient(90deg, rgba(139,92,246,0.12), rgba(139,92,246,0) 70%); }
+    .row.premium::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #8b5cf6; }
+    .row.gold { background: linear-gradient(90deg, rgba(234,179,8,0.13), rgba(234,179,8,0) 65%); }
+    .row.silver { background: linear-gradient(90deg, rgba(148,163,184,0.17), rgba(148,163,184,0) 65%); }
+    .row.bronze { background: linear-gradient(90deg, rgba(194,112,61,0.13), rgba(194,112,61,0) 65%); }
 
-    .sub {
-      font-size: 25px; line-height: 1.42; color: var(--muted);
-      margin: 26px 0 0; max-width: 540px;
+    .rank { width: 32px; display: flex; justify-content: center; flex-shrink: 0; }
+    .logo { width: 50px; height: 50px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; }
+    .text { flex: 1; min-width: 0; }
+    .name { display: flex; align-items: center; gap: 7px; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+    .tag { margin-top: 4px; font-size: 15px; color: var(--muted); }
+    .skel { height: 11px; border-radius: 99px; background: #e5e7eb; }
+    .skel.lite { background: #f0f1f3; margin-top: 10px; }
+    .vote {
+      width: 52px; height: 56px; flex-shrink: 0; border-radius: 12px; border: 1px solid var(--line); background: #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
     }
-    .sub b { color: var(--ink); font-weight: 600; }
+    .vote svg { display: block; }
 
-    .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 34px; max-width: 560px; }
-    .chip {
-      display: inline-flex; align-items: center; gap: 8px;
-      background: #ffffff; border: 1px solid rgba(28,25,23,0.12);
-      border-radius: 999px; padding: 9px 15px;
-      font-size: 16.5px; font-weight: 600; color: #44403c;
-      box-shadow: 0 1px 2px rgba(28,25,23,0.04);
-    }
-    .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-
-    /* ---------------- Right: DR seal ---------------- */
-    .sealwrap {
-      position: absolute;
-      right: 44px; top: 50%; transform: translateY(-50%);
-      width: 430px; height: 430px;
-      display: flex; align-items: center; justify-content: center;
-      z-index: 2;
-    }
-    /* concentric ripples behind the seal */
-    .ripple { position: absolute; border-radius: 50%; border: 1.5px solid rgba(194,65,12,0.16); }
-    .ripple.r1 { width: 430px; height: 430px; }
-    .ripple.r2 { width: 340px; height: 340px; border-color: rgba(194,65,12,0.22); }
-
-    .seal { position: relative; z-index: 2; filter: drop-shadow(0 24px 46px rgba(120,45,10,0.32)); }
+    .url { position: absolute; left: 72px; bottom: 26px; font-size: 16px; font-weight: 500; color: var(--subtle); display: none; }
   </style>
 </head>
-
 <body>
   <div class="stage">
-    <div class="frame"></div>
-
-    <!-- Left content -->
-    <div class="content">
+    <div class="left">
       <div class="brand">
-        <div class="logo">🚀</div>
-        <div class="name">Submit<span>Hunt</span></div>
-        <div class="tag">Launch platform</div>
+        <div class="mark">🚀</div>
+        <div class="wordmark">SubmitHunt</div>
       </div>
 
-      <h1 class="headline">Launch once.<br />Keep the <em>link juice.</em></h1>
+      <h1>Launch once.<br />Keep the link juice.</h1>
+      <p class="sub">Daily launch boards for indie makers, with a permanent listing and a do-follow backlink.</p>
 
-      <p class="sub">The Product Hunt alternative where every listing ships a <b>permanent, do-follow backlink</b> from a high-authority domain.</p>
-
-      <div class="chips">
-        <span class="chip"><span class="dot"></span>Free to launch</span>
-        <span class="chip"><span class="dot"></span>Editorial review</span>
-        <span class="chip"><span class="dot"></span>Google-indexed</span>
+      <div class="dr">
+        <div class="num" id="dr-num">48</div>
+        <div class="label">
+          <b>Domain Rating</b>
+          <span>by Ahrefs · submithunt.com</span>
+          <div class="bar"><i id="dr-bar" style="width:48%"></i></div>
+        </div>
       </div>
     </div>
 
-    <!-- DR 49 seal -->
-    <div class="sealwrap">
-      <div class="ripple r1"></div>
-      <div class="ripple r2"></div>
+    <div class="board" aria-hidden="true">
+      <div class="board-head"><b>Launching today</b><span>Ranked by upvotes</span></div>
 
-      <svg class="seal" width="392" height="392" viewBox="0 0 392 392" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="disc" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fb923c" />
-            <stop offset="0.55" stop-color="#ea580c" />
-            <stop offset="1" stop-color="#9a3412" />
-          </linearGradient>
-          <path id="ring" d="M196,196 m-158,0 a158,158 0 1,1 316,0 a158,158 0 1,1 -316,0" />
-        </defs>
+      <div class="row premium">
+        <div class="rank">
+          <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#8b5cf6" d="M16 3l5 5-3 1-3 3 .5 4.5L14 18l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L11 8l3-3 1-3z"/></svg>
+        </div>
+        <div class="logo" style="background:#ede9fe;color:#6d28d9;">Y</div>
+        <div class="text">
+          <div class="name">Your product
+            <svg width="19" height="19" viewBox="0 0 24 24"><path fill="#7c3aed" d="M22.5 12c0-1.47-.81-2.75-2.01-3.42.32-1.3-.02-2.72-1.03-3.73s-2.43-1.35-3.73-1.03C15.03.81 13.75 0 12 0S8.97.81 8.27 2.79c-1.3-.32-2.72.02-3.73 1.03S3.19 6.25 3.51 7.55C2.31 8.22 1.5 9.5 1.5 12s.81 2.75 2.01 3.42c-.32 1.3.02 2.72 1.03 3.73s2.43 1.35 3.73 1.03C8.97 22.19 10.25 24 12 24s3.03-.81 3.73-2.79c1.3.32 2.72-.02 3.73-1.03s1.35-2.43 1.03-3.73C21.69 14.75 22.5 13.47 22.5 12z"/><path fill="#fff" d="M10.62 15.53l-3.15-3.15 1.32-1.32 1.83 1.83 4.55-4.55 1.32 1.33z"/></svg>
+          </div>
+          <div class="tag">Pinned for 14 days</div>
+        </div>
+        <div class="vote"><svg width="14" height="10" viewBox="0 0 14 10"><path d="M7 1l6 8H1z" fill="#c2410c"/></svg>37</div>
+      </div>
 
-        <!-- outer stamp rings -->
-        <circle cx="196" cy="196" r="190" fill="#fff" stroke="var(--ink)" stroke-width="2.5" />
-        <circle cx="196" cy="196" r="158" fill="none" stroke="rgba(28,25,23,0.28)" stroke-width="1.5" stroke-dasharray="1.5 7" />
+      <div class="row gold">
+        <div class="rank"><svg class="medal" data-place="1" width="28" height="34"></svg></div>
+        <div class="logo" style="background:#fef3c7;color:#92400e;">A</div>
+        <div class="text"><div class="skel" style="width:150px"></div><div class="skel lite" style="width:230px"></div></div>
+        <div class="vote"><svg width="14" height="10" viewBox="0 0 14 10"><path d="M7 1l6 8H1z" fill="#111827"/></svg>128</div>
+      </div>
 
-        <!-- curved stamp text -->
-        <text font-family="'IBM Plex Sans', sans-serif" font-size="20.5" font-weight="700" letter-spacing="4.4" fill="var(--ink)">
-          <textPath href="#ring" startOffset="0">GUARANTEED&#160;DOFOLLOW&#160;BACKLINK&#160;&#160;&#9733;&#160;&#160;HIGH-AUTHORITY&#160;DOMAIN&#160;&#160;&#9733;&#160;&#160;</textPath>
-        </text>
+      <div class="row silver">
+        <div class="rank"><svg class="medal" data-place="2" width="28" height="34"></svg></div>
+        <div class="logo" style="background:#e0f2fe;color:#0369a1;">B</div>
+        <div class="text"><div class="skel" style="width:122px"></div><div class="skel lite" style="width:250px"></div></div>
+        <div class="vote"><svg width="14" height="10" viewBox="0 0 14 10"><path d="M7 1l6 8H1z" fill="#111827"/></svg>96</div>
+      </div>
 
-        <!-- inner disc -->
-        <circle cx="196" cy="196" r="128" fill="url(#disc)" />
-        <circle cx="196" cy="196" r="128" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" />
-
-        <!-- center content -->
-        <text x="196" y="150" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="26" font-weight="700" letter-spacing="9" fill="rgba(255,255,255,0.9)">DR</text>
-        <text x="199" y="248" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="150" font-weight="800" letter-spacing="-3" fill="#ffffff">49</text>
-        <text x="300" y="182" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="44" font-weight="800" fill="#ffffff">+</text>
-        <line x1="150" y1="272" x2="242" y2="272" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
-        <text x="196" y="296" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="16" font-weight="700" letter-spacing="3.5" fill="rgba(255,255,255,0.92)">DOMAIN RATING</text>
-      </svg>
+      <div class="row bronze">
+        <div class="rank"><svg class="medal" data-place="3" width="28" height="34"></svg></div>
+        <div class="logo" style="background:#dcfce7;color:#15803d;">C</div>
+        <div class="text"><div class="skel" style="width:168px"></div><div class="skel lite" style="width:206px"></div></div>
+        <div class="vote"><svg width="14" height="10" viewBox="0 0 14 10"><path d="M7 1l6 8H1z" fill="#111827"/></svg>71</div>
+      </div>
     </div>
-
-    <div class="corner-tag">submithunt.com</div>
   </div>
-</body>
 
+  <script>
+    // Medals: same shape and metals as the homepage (src/components/startup-card.js).
+    const METALS = { 1: ['#fde68a', '#d4a017', '#92400e'], 2: ['#f1f5f9', '#94a3b8', '#475569'], 3: ['#fed7aa', '#c2703d', '#7c2d12'] };
+    document.querySelectorAll('svg.medal').forEach((el) => {
+      const p = el.dataset.place, [hi, mid, lo] = METALS[p];
+      el.setAttribute('viewBox', '0 0 28 34');
+      el.innerHTML =
+        `<defs><linearGradient id="m${p}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${mid}"/></linearGradient></defs>` +
+        `<path d="M8 0h5l-3 11H5z" fill="${lo}" opacity="0.85"/><path d="M15 0h5l3 11h-5z" fill="${lo}" opacity="0.6"/>` +
+        `<circle cx="14" cy="21" r="11.5" fill="url(#m${p})" stroke="${lo}" stroke-opacity="0.35"/>` +
+        `<circle cx="14" cy="21" r="8.5" fill="none" stroke="#fff" stroke-opacity="0.55"/>` +
+        `<text x="14" y="25.5" text-anchor="middle" font-size="12" font-weight="700" fill="${lo}" font-family="Inter, sans-serif">${p}</text>`;
+    });
+    // ?dr=NN sets the Domain Rating shown (site_config.domain_rating).
+    const dr = Number(new URLSearchParams(location.search).get('dr'));
+    if (dr > 0 && dr <= 100) {
+      document.getElementById('dr-num').textContent = String(dr);
+      document.getElementById('dr-bar').style.width = dr + '%';
+    }
+  </script>
+</body>
 </html>

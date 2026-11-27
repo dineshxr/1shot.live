@@ -12,7 +12,7 @@ import { SITE, SUPABASE_URL, SUPABASE_ANON, esc, clip } from '../lib/ssr.js';
 import { CATEGORIES } from '../src/lib/categories.js';
 
 const PAGE_SIZE = 100;
-const OG_IMG = `${SITE}/og-image.png?v=49`;
+const OG_IMG = `${SITE}/og-image.png?v=20261126`;
 
 const STYLES = `
 *{box-sizing:border-box;margin:0;padding:0}

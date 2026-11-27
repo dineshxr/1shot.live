@@ -151,7 +151,7 @@ export default async function handler(req, res) {
       title: 'Startup not found | SubmitHunt',
       desc: 'This listing does not exist or has been removed.',
       url: `${SITE}/startup/${encodeURIComponent(slug)}`,
-      ogImg: `${SITE}/og-image.png?v=49`,
+      ogImg: `${SITE}/og-image.png?v=20261126`,
       alt: 'SubmitHunt',
       noindex: true,
     });
@@ -161,7 +161,7 @@ export default async function handler(req, res) {
 
   const live = s.is_live === true && s.archived !== true;
   const url = `${SITE}/startup/${encodeURIComponent(s.slug)}`;
-  const ogImg = `${SITE}/api/og.js?slug=${encodeURIComponent(s.slug)}`;
+  const ogImg = `${SITE}/api/og.js?slug=${encodeURIComponent(s.slug)}&v=2`;
   const cat = categoryOf(s);
   const sub = s.tagline || firstSentence(s.description) || s.category || 'Startup';
   const title = `${s.title} — ${clip(sub, 60)} | SubmitHunt`;
