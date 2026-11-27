@@ -6,7 +6,34 @@ import { productRel } from '../lib/link-policy.js';
 import { UpvoteButton } from './upvote-button.js';
 import { RankingBadge } from './ranking-badge.js';
 
-export const StartupCard = ({ startup, user, onUpvoteChange, allStartups }) => {
+const MEDAL_METALS = {
+  1: ['#fde68a', '#d4a017', '#92400e'],
+  2: ['#f1f5f9', '#94a3b8', '#475569'],
+  3: ['#fed7aa', '#c2703d', '#7c2d12'],
+};
+
+// Ribbon medal with the place number — the top 3 launches of each day.
+const Medal = ({ place }) => {
+  const [hi, mid, lo] = MEDAL_METALS[place];
+  const id = `sh-medal-${place}`;
+  return html`
+    <svg viewBox="0 0 28 34" width="26" height="32" role="img" aria-label=${`#${place}`} class="sh-medal">
+      <defs>
+        <linearGradient id=${id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color=${hi} />
+          <stop offset="1" stop-color=${mid} />
+        </linearGradient>
+      </defs>
+      <path d="M8 0h5l-3 11H5z" fill=${lo} opacity="0.85" />
+      <path d="M15 0h5l3 11h-5z" fill=${lo} opacity="0.6" />
+      <circle cx="14" cy="21" r="11.5" fill=${`url(#${id})`} stroke=${lo} stroke-opacity="0.35" />
+      <circle cx="14" cy="21" r="8.5" fill="none" stroke="#fff" stroke-opacity="0.55" />
+      <text x="14" y="25.5" text-anchor="middle" font-size="12" font-weight="700" fill=${lo} font-family="Inter, ui-sans-serif, system-ui, sans-serif">${place}</text>
+    </svg>
+  `;
+};
+
+export const StartupCard = ({ startup, user, onUpvoteChange, allStartups, rank = null }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const copyStartupLinkLabel = `Copy project link: Submit Hunt/#${startup.slug}`;
@@ -199,92 +226,24 @@ export const StartupCard = ({ startup, user, onUpvoteChange, allStartups }) => {
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
 
-  // Check if this startup is from the previous business day's launch (for ranking badges)
-  // Monday: Show Friday's launches
-  // Tuesday-Friday: Show previous day's launches
-  // Saturday-Sunday: Show Friday's launches
-  const isFromMostRecentLaunch = () => {
-    if (!startup.launch_date || !allStartups || allStartups.length === 0) return false;
-
-    // Get current date in EST (America/New_York timezone)
-    const now = new Date();
-    const estNow = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
-    const currentDayOfWeek = estNow.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
-
-    // Calculate the target launch date (previous business day)
-    let daysToSubtract;
-    if (currentDayOfWeek === 1) {
-      // Monday: Show Friday's launches (3 days ago)
-      daysToSubtract = 3;
-    } else if (currentDayOfWeek === 0) {
-      // Sunday: Show Friday's launches (2 days ago)
-      daysToSubtract = 2;
-    } else if (currentDayOfWeek === 6) {
-      // Saturday: Show Friday's launches (1 day ago)
-      daysToSubtract = 1;
-    } else {
-      // Tuesday-Friday: Show previous day's launches (1 day ago)
-      daysToSubtract = 1;
-    }
-
-    const targetDate = new Date(estNow);
-    targetDate.setDate(targetDate.getDate() - daysToSubtract);
-
-    // Format date as YYYY-MM-DD in EST (not UTC!)
-    const year = targetDate.getFullYear();
-    const month = String(targetDate.getMonth() + 1).padStart(2, '0');
-    const day = String(targetDate.getDate()).padStart(2, '0');
-    const targetDateString = `${year}-${month}-${day}`;
-
-    // Check if this startup is from the target launch date
-    const isFromTargetDate = startup.launch_date === targetDateString;
-
-    // Debug logging
-    console.log(`[Ranking Debug] Current day: ${currentDayOfWeek}, Target date: ${targetDateString}, Startup "${startup.title}" launch_date: ${startup.launch_date}, Match: ${isFromTargetDate}`);
-
-    return isFromTargetDate;
-  };
-
-  // Get ranking class for most recent launch's top 3
-  const getRankingClass = () => {
-    if (!isFromMostRecentLaunch() || !startup.daily_rank) return '';
-    if (startup.daily_rank === 1) return 'startup-card-1st';
-    if (startup.daily_rank === 2) return 'startup-card-2nd';
-    if (startup.daily_rank === 3) return 'startup-card-3rd';
-    return '';
-  };
-
-  // Get ranking label text
-  const getRankingLabel = () => {
-    if (!isFromMostRecentLaunch() || !startup.daily_rank || startup.daily_rank > 3) return null;
-    const labels = { 1: '1st Place', 2: '2nd Place', 3: '3rd Place' };
-    return labels[startup.daily_rank];
-  };
-
-  const rankingClass = getRankingClass();
-  const rankingLabel = getRankingLabel();
-  // Check if startup is featured (from database is_featured field or plan check)
-  // Featured listings have gradient border and appear at top of feed
-  // Premium listings also get featured styling but don't appear at top
-  const isFeatured = startup.is_featured || startup.plan === 'featured' || startup.plan === 'premium';
-  const featuredClass = isFeatured ? 'startup-card-featured' : '';
-
-  // Debug logging for ranking
-  if (startup.daily_rank) {
-    console.log(`Startup "${startup.title}" - daily_rank: ${startup.daily_rank}, launch_date: ${startup.launch_date}, isFromMostRecentLaunch: ${isFromMostRecentLaunch()}, rankingClass: ${rankingClass}`);
-  }
+  // Row tier: paid listings get the violet treatment (Featured keeps its
+  // promised colorful highlight as an animated rail); otherwise the day's top 3
+  // by upvotes get a metal wash. `rank` is this launch day's upvote rank.
+  const tierClass = startup.plan === 'featured'
+    ? 'sh-row--featured'
+    : startup.plan === 'premium'
+      ? 'sh-row--premium'
+      : rank && rank <= 3 ? `sh-row--top-${rank}` : '';
 
   return html`
-    <div class="sh-card startup-card p-5 w-full ${rankingClass} ${featuredClass}">
-      ${rankingLabel && html`
-        <span class="ranking-label ranking-label-${startup.daily_rank === 1 ? '1st' : startup.daily_rank === 2 ? '2nd' : '3rd'}">
-          ${rankingLabel}
-        </span>
-      `}
-      <div class="flex items-start gap-4">
+    <div class="sh-row startup-card w-full ${tierClass}">
+      <div class="flex items-start gap-3 sm:gap-4">
+        <div class="sh-rank" aria-label=${rank ? `Ranked #${rank} today by upvotes` : 'Not ranked yet'}>
+          ${rank && rank <= 3 ? html`<${Medal} place=${rank} />` : rank ? html`<span>#${rank}</span>` : html`<span class="text-gray-300">–</span>`}
+        </div>
         <!-- Logo -->
         <div class="flex-shrink-0">
-          <div class="w-12 h-12 rounded-xl ring-1 ring-gray-200 overflow-hidden bg-white flex items-center justify-center">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl ring-1 ring-gray-200 overflow-hidden bg-white flex items-center justify-center">
             <img
               src=${startup.logo || getCurrentImage()}
               alt=${`${startup.title} logo`}
@@ -299,7 +258,7 @@ export const StartupCard = ({ startup, user, onUpvoteChange, allStartups }) => {
 
         <!-- Content -->
         <div class="flex-1 min-w-0">
-          <div class="flex items-start justify-between gap-4">
+          <div class="flex items-start justify-between gap-2 sm:gap-4">
             <div class="flex-1 min-w-0">
               <a
                 href=${getInternalDetailUrl()}
@@ -319,14 +278,24 @@ export const StartupCard = ({ startup, user, onUpvoteChange, allStartups }) => {
                   <h3 class="text-base font-semibold text-gray-900 group-hover:text-orange-700 transition-colors truncate">
                     ${startup.title}
                   </h3>
-                  ${startup.plan === 'featured' && html`
-                    <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                      Featured
-                    </span>
-                  `}
-                  ${startup.plan === 'premium' && html`
-                    <span class="text-[10px] font-semibold uppercase tracking-wider text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full">
-                      Premium
+                  ${(startup.plan === 'premium' || startup.plan === 'featured') && html`
+                    <span
+                      class="group/pd relative inline-flex items-center shrink-0 leading-none"
+                      onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }}
+                      aria-label=${startup.plan === 'featured' ? 'Featured launch' : 'Premium launch'}
+                    >
+                      <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" aria-hidden="true">
+                        <path fill="url(#sh-paid)" d="M22.5 12c0-1.47-.81-2.75-2.01-3.42.32-1.3-.02-2.72-1.03-3.73s-2.43-1.35-3.73-1.03C15.03.81 13.75 0 12 0S8.97.81 8.27 2.79c-1.3-.32-2.72.02-3.73 1.03S3.19 6.25 3.51 7.55C2.31 8.22 1.5 9.5 1.5 12s.81 2.75 2.01 3.42c-.32 1.3.02 2.72 1.03 3.73s2.43 1.35 3.73 1.03C8.97 22.19 10.25 24 12 24s3.03-.81 3.73-2.79c1.3.32 2.72-.02 3.73-1.03s1.35-2.43 1.03-3.73C21.69 14.75 22.5 13.47 22.5 12z"/>
+                        <path fill="#fff" d="M10.62 15.53l-3.15-3.15 1.32-1.32 1.83 1.83 4.55-4.55 1.32 1.33z"/>
+                        <linearGradient id="sh-paid" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
+                          <stop offset="0" stop-color="#a78bfa"/>
+                          <stop offset="1" stop-color="#6d28d9"/>
+                        </linearGradient>
+                      </svg>
+                      <span class="pointer-events-none absolute left-1/2 -translate-x-1/2 top-[26px] z-30 whitespace-nowrap rounded-lg bg-gray-900 text-white text-[11px] font-medium leading-snug px-3 py-1.5 opacity-0 invisible group-hover/pd:opacity-100 group-hover/pd:visible transition-opacity duration-150 shadow-xl normal-case tracking-normal">
+                        <span class="font-semibold text-violet-300">${startup.plan === 'featured' ? 'Featured' : 'Premium'}</span> — priority placement + guaranteed do-follow backlink
+                        <span class="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-gray-900"></span>
+                      </span>
                     </span>
                   `}
                   ${startup.backlink_verified_at && html`
@@ -374,7 +343,7 @@ export const StartupCard = ({ startup, user, onUpvoteChange, allStartups }) => {
               <a
                 href=${`/startup/${startup.slug}#comments`}
                 onClick=${goToComments}
-                class="flex items-center gap-1 p-2 text-gray-400 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100"
+                class="hidden sm:flex items-center gap-1 p-2 text-gray-400 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100"
                 aria-label=${`${commentCount} comment${commentCount === 1 ? '' : 's'} — view discussion`}
                 title="View comments"
               >
@@ -400,7 +369,7 @@ export const StartupCard = ({ startup, user, onUpvoteChange, allStartups }) => {
         startupUrl: startup.url
       });
     }}
-                class="p-2 text-gray-400 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100"
+                class="hidden sm:inline-flex p-2 text-gray-400 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100"
                 aria-label=${`Visit ${startup.title}`}
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

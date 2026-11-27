@@ -31,3 +31,22 @@ export function applyLinkPolicy(html, startup) {
     return `<a${rest} rel="nofollow noopener">`;
   });
 }
+
+// Paid placement window (matches /pricing): Premium stays boosted for 14 days
+// from launch, Featured for 7 (or until featured_until when set). Used by the
+// homepage feed to pin and elevate paid launches.
+const DAY_MS = 86400000;
+export const paidBoostActive = (startup, now = Date.now()) => {
+  if (!startup || (startup.plan !== 'premium' && startup.plan !== 'featured')) return false;
+  if (startup.plan === 'featured' && startup.featured_until) {
+    const until = Date.parse(startup.featured_until);
+    if (!Number.isNaN(until)) return until > now;
+  }
+  const launched = Date.parse(`${String(startup.launch_date || startup.created_at || '').slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(launched) || launched > now) return false;
+  return now - launched < (startup.plan === 'featured' ? 7 : 14) * DAY_MS;
+};
+
+// Featured before Premium before everyone else.
+export const paidRank = (startup) =>
+  startup?.plan === 'featured' ? 0 : startup?.plan === 'premium' ? 1 : 2;

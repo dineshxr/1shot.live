@@ -4,6 +4,9 @@ module.exports = {
     './*.html',
     './src/**/*.{html,js}',
     './blog/**/*.html',
+    // Server-rendered crawler markup (#ssr-root) built in the Vercel functions.
+    './api/**/*.js',
+    './lib/**/*.js',
   ],
   // Keep utilities that are constructed at runtime (rare, but safe).
   safelist: [

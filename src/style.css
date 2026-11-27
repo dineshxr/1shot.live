@@ -535,3 +535,81 @@ select.border-black:focus {
 
 .blog-content > *:first-child { margin-top: 0; }
 .blog-content > *:last-child { margin-bottom: 0; }
+
+/* ---------------------------------------------------------------------------
+   Launch boards — one panel per launch day; each launch is a row, separated by
+   hairlines (src/components/content.js + startup-card.js).
+   Tiers: day's top 3 by upvotes get a metal wash + medal; paid launches get a
+   violet rail (Premium) or the promised colorful animated rail (Featured).
+   --------------------------------------------------------------------------- */
+.sh-board {
+  background: var(--sh-surface);
+  border: 1px solid var(--sh-border);
+  border-radius: 16px;
+  box-shadow: var(--sh-card-shadow);
+  overflow: hidden;
+}
+.sh-board > * + * { border-top: 1px solid var(--sh-border); }
+
+.sh-row {
+  position: relative;
+  padding: 16px 18px 16px 12px;
+  transition: box-shadow 0.15s ease;
+}
+/* Inset overlay so hover works on top of the tier washes too. */
+.sh-row:hover { box-shadow: inset 0 0 0 9999px rgba(17, 24, 39, 0.018); }
+
+.sh-row--top-1 { background: linear-gradient(90deg, rgba(234, 179, 8, 0.12), rgba(234, 179, 8, 0) 60%); }
+.sh-row--top-2 { background: linear-gradient(90deg, rgba(148, 163, 184, 0.16), rgba(148, 163, 184, 0) 60%); }
+.sh-row--top-3 { background: linear-gradient(90deg, rgba(194, 112, 61, 0.12), rgba(194, 112, 61, 0) 60%); }
+
+.sh-row--premium { background: linear-gradient(90deg, rgba(139, 92, 246, 0.10), rgba(139, 92, 246, 0) 65%); }
+.sh-row--featured { background: linear-gradient(90deg, rgba(236, 72, 153, 0.07), rgba(139, 92, 246, 0.08) 35%, rgba(139, 92, 246, 0) 75%); }
+.sh-row--premium::before,
+.sh-row--featured::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: #8b5cf6;
+}
+.sh-row--featured::before {
+  background: linear-gradient(180deg, #fb7185, #f59e0b, #8b5cf6, #38bdf8, #fb7185);
+  background-size: 100% 400%;
+  animation: sh-rail 8s linear infinite;
+}
+@keyframes sh-rail {
+  from { background-position: 0 0; }
+  to { background-position: 0 400%; }
+}
+
+/* Rank column: medal for the day's top 3, "#N" for the rest. */
+.sh-rank {
+  width: 28px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: 13px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sh-text-subtle);
+}
+.sh-rank:has(.sh-medal) { padding-top: 6px; }
+.sh-medal { display: block; filter: drop-shadow(0 1px 1px rgba(17, 24, 39, 0.12)); }
+
+@media (max-width: 480px) {
+  .sh-row { padding: 14px 12px 14px 8px; }
+  .sh-rank { width: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-row--featured::before { animation: none; }
+}
+
+/* Featured plan accent (pricing) — same colors as the Featured row rail. */
+.sh-featured-rail {
+  background: linear-gradient(90deg, #fb7185, #f59e0b, #8b5cf6, #38bdf8);
+}
+@media (max-width: 480px) {
+  .sh-medal { width: 20px; height: 25px; }
+}

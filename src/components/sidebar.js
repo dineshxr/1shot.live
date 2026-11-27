@@ -1,4 +1,12 @@
 /* global html, useState, useEffect */
+import { supabaseClient } from '../lib/supabase-client.js';
+
+const fmtMeasured = (iso) => {
+  const d = iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`) : null;
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+    : '';
+};
 
 export const Sidebar = ({ startups = [], onCategoryFilter, onSortChange, selectedCategory = 'all', onSearchChange }) => {
   const [stats, setStats] = useState({
@@ -7,6 +15,26 @@ export const Sidebar = ({ startups = [], onCategoryFilter, onSortChange, selecte
     totalUpvotes: 0
   });
   const [searchQuery, setSearchQuery] = useState('');
+  // SubmitHunt's own Ahrefs Domain Rating. Source of truth is the public
+  // site_config row the weekly update-domain-rating job refreshes, so this
+  // always shows the measured number (never a hardcoded one). undefined =
+  // loading, null = unavailable (card hidden rather than showing a stale value).
+  const [dr, setDr] = useState(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    supabaseClient()
+      .from('site_config')
+      .select('value')
+      .eq('key', 'domain_rating')
+      .maybeSingle()
+      .then(({ data }) => {
+        const v = data && data.value;
+        const value = v && Number(v.value);
+        if (!cancelled) setDr(value > 0 ? { value, measuredAt: v.measured_at } : null);
+      }, () => { if (!cancelled) setDr(null); });
+    return () => { cancelled = true; };
+  }, []);
 
   // Calculate statistics
   useEffect(() => {
@@ -96,6 +124,26 @@ export const Sidebar = ({ startups = [], onCategoryFilter, onSortChange, selecte
           </div>
         </div>
       </div>
+
+      <!-- SubmitHunt's Domain Rating (live from site_config) -->
+      ${dr !== null && html`
+        <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+          <h3 class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-3">SubmitHunt Domain Rating</h3>
+          <div class="flex items-baseline gap-1">
+            <span class="text-3xl font-semibold text-gray-900 tabular-nums">${dr ? dr.value : '—'}</span>
+            <span class="text-sm font-medium text-gray-400">/ 100</span>
+          </div>
+          <div class="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden" role="presentation">
+            <div class="h-full rounded-full bg-orange-500 transition-all duration-700" style=${`width: ${dr ? Math.min(100, dr.value) : 0}%`}></div>
+          </div>
+          <p class="text-[11px] text-gray-400 mt-2">
+            Domain Rating by Ahrefs${dr && dr.measuredAt ? ` · checked ${fmtMeasured(dr.measuredAt)}` : ''}
+          </p>
+          <a href="/submit" class="mt-3 inline-flex items-center gap-1 text-xs font-medium text-orange-600 hover:text-orange-700">
+            Get a do-follow backlink <i class="fas fa-arrow-right text-[10px]"></i>
+          </a>
+        </div>
+      `}
 
       <!-- Statistics -->
       <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">

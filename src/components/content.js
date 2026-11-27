@@ -5,6 +5,7 @@ import { placeholderProjects as placeholderProducts } from "../lib/placeholder-d
 import { StartupCard } from "./startup-card.js";
 import { StartupModal } from "./startup-modal.js";
 import { LaunchCountdown } from "./launch-countdown.js";
+import { paidBoostActive, paidRank } from "../lib/link-policy.js";
 
 // These are already defined globally in main.js
 // Using the global variables directly
@@ -17,6 +18,10 @@ export const Content = ({ user, onStartupsChange, selectedCategory, sortBy, sear
   const [error, setError] = useState(null);
   const [selectedStartup, setSelectedStartup] = useState(null);
   const [groupedStartups, setGroupedStartups] = useState({});
+  // id -> that launch day's upvote rank (same rule as the update_daily_rankings
+  // job: most upvotes first, earliest submission breaks ties, 0 upvotes unranked).
+  // Built from ALL startups so category/search filters never change a rank.
+  const [dayRanks, setDayRanks] = useState({});
   const [timeFilter, setTimeFilter] = useState('daily');
   // Remove duplicate state - using props from parent
 
@@ -218,9 +223,14 @@ export const Content = ({ user, onStartupsChange, selectedCategory, sortBy, sear
       });
     }
 
+    // Same order as the daily ranking (most upvotes, earliest submission
+    // first on ties), so the rows line up with their #ranks and medals.
+    const byVotes = (a, b) =>
+      (b.upvote_count || 0) - (a.upvote_count || 0) || String(a.created_at).localeCompare(String(b.created_at));
+
     // Sort startups
     if (sortBy === 'trending') {
-      filtered = filtered.sort((a, b) => (b.upvote_count || 0) - (a.upvote_count || 0));
+      filtered = filtered.sort(byVotes);
     } else if (sortBy === 'newest') {
       filtered = filtered.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     } else if (sortBy === 'oldest') {
@@ -228,7 +238,16 @@ export const Content = ({ user, onStartupsChange, selectedCategory, sortBy, sear
     } else if (sortBy === 'alphabetical') {
       filtered = filtered.sort((a, b) => a.title.localeCompare(b.title));
     } else if (sortBy === 'most_upvoted') {
-      filtered = filtered.sort((a, b) => (b.upvote_count || 0) - (a.upvote_count || 0));
+      filtered = filtered.sort(byVotes);
+    }
+
+    // Paid launches go first within each launch day (stable: the chosen sort
+    // still orders each tier). Explicit A–Z / oldest sorts are left alone.
+    if (sortBy !== 'alphabetical' && sortBy !== 'oldest') {
+      filtered = filtered
+        .map((s, i) => [s, i])
+        .sort((a, b) => paidRank(a[0]) - paidRank(b[0]) || a[1] - b[1])
+        .map(([s]) => s);
     }
 
     // Group startups by launch date
@@ -246,6 +265,23 @@ export const Content = ({ user, onStartupsChange, selectedCategory, sortBy, sear
     setGroupedStartups(grouped);
     setFilteredStartups(filtered);
   }, [startups, selectedCategory, sortBy, searchQuery, timeFilter]);
+
+  useEffect(() => {
+    const byDay = {};
+    startups.forEach((s) => {
+      const day = String(s.launch_date || s.created_at || '').slice(0, 10);
+      if (!day || !((s.upvote_count || 0) > 0)) return;
+      (byDay[day] = byDay[day] || []).push(s);
+    });
+    const ranks = {};
+    Object.values(byDay).forEach((list) => {
+      list
+        .slice()
+        .sort((a, b) => (b.upvote_count || 0) - (a.upvote_count || 0) || String(a.created_at).localeCompare(String(b.created_at)))
+        .forEach((s, i) => { ranks[s.id] = i + 1; });
+    });
+    setDayRanks(ranks);
+  }, [startups]);
 
 
   const handleStartupClick = (startup) => {
@@ -487,6 +523,37 @@ export const Content = ({ user, onStartupsChange, selectedCategory, sortBy, sear
     !error &&
     html`
         <section aria-labelledby="startups-heading" class="mt-8">
+          ${(() => {
+            // Premium/Featured launches still inside their paid window are
+            // pinned above the daily lists (they also keep their spot in their
+            // own launch day). Respects the active category/search filters.
+            const pinned = filteredStartups
+              .filter((s) => paidBoostActive(s))
+              .sort((a, b) => paidRank(a) - paidRank(b) || String(b.launch_date || '').localeCompare(String(a.launch_date || '')));
+            if (!pinned.length) return '';
+            return html`
+              <div class="mb-10">
+                <div class="flex items-center gap-4 mb-5">
+                  <h2 class="text-sm font-semibold text-gray-900 tracking-tight whitespace-nowrap">
+                    <i class="fas fa-crown text-violet-500 mr-1.5 text-xs"></i>Premium launches
+                    <span class="ml-2 text-gray-400 font-normal">${pinned.length}</span>
+                  </h2>
+                  <div class="flex-1 h-px bg-violet-200"></div>
+                  <a href="/pricing" class="text-xs font-medium text-violet-600 hover:text-violet-800 whitespace-nowrap">Get pinned here →</a>
+                </div>
+                <div class="sh-board">
+                  ${pinned.map((startup) => html`<${StartupCard}
+                    key=${`pinned-${startup.id}`}
+                    startup=${startup}
+                    user=${user}
+                    onUpvoteChange=${handleUpvoteChange}
+                    allStartups=${filteredStartups}
+                    rank=${dayRanks[startup.id] || null}
+                  />`)}
+                </div>
+              </div>
+            `;
+          })()}
           ${Object.keys(groupedStartups).length > 0 ?
         (() => {
           const sortedDateKeys = Object.keys(groupedStartups).sort((a, b) => new Date(b) - new Date(a));
@@ -517,7 +584,7 @@ export const Content = ({ user, onStartupsChange, selectedCategory, sortBy, sear
                       </h2>
                       <div class="flex-1 h-px bg-gray-200"></div>
                     </div>
-                    <div class="space-y-3">
+                    <div class="sh-board">
                       ${startups.map(
               (startup) => html`<${StartupCard} 
                           key=${startup.id} 
@@ -525,6 +592,7 @@ export const Content = ({ user, onStartupsChange, selectedCategory, sortBy, sear
                           user=${user} 
                           onUpvoteChange=${handleUpvoteChange}
                           allStartups=${filteredStartups}
+                          rank=${dayRanks[startup.id] || null}
                         />`
             )}
                     </div>
