@@ -172,35 +172,41 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
       String(estDate.getDate()).padStart(2, '0');
   };
 
+  // Free slots per launch day. From Dec 4 a day has 10 free slots and at most 5
+  // can go to makers without a verified badge ("no-backlink" slots); earlier
+  // days keep 6 with no split. get_free_slot_status returns both counts, and
+  // the DB triggers enforce the same caps on insert.
   const fetchSlotAvailability = async (dateValue) => {
     const supabase = supabaseClient();
     try {
-      const { data, error } = await supabase.rpc('get_available_slots', { target_date: dateValue });
-
-      if (error) {
-        const { count: freeCount } = await supabase
-          .from('startups')
-          .select('id', { count: 'exact' })
-          .eq('plan', 'free')
-          .eq('launch_date', dateValue);
-
-        const { count: totalCount } = await supabase
-          .from('startups')
-          .select('id', { count: 'exact' })
-          .eq('launch_date', dateValue);
-
-        return {
-          free_slots_remaining: 6 - (freeCount || 0),
-          free_count: freeCount || 0,
-          total_count: totalCount || 0
-        };
+      const { data, error } = await supabase.rpc('get_free_slot_status', { target_date: dateValue });
+      if (!error && data?.[0]) return data[0];
+      const legacy = await supabase.rpc('get_available_slots', { target_date: dateValue });
+      const row = legacy.data?.[0];
+      if (row) {
+        return { ...row, skip_slots_remaining: row.free_slots_remaining };
       }
-
-      return data?.[0] || { free_slots_remaining: 6, free_count: 0, total_count: 0 };
     } catch (err) {
       console.error('Error in fetchSlotAvailability:', err);
-      return { free_slots_remaining: 6, free_count: 0, total_count: 0 };
     }
+    return { free_slots_remaining: 0, skip_slots_remaining: 0, free_count: 0 };
+  };
+
+  // Day fields shared by the first load and refreshes. A day is badge-only when
+  // it's inside the 1-week window OR its no-backlink slots are all taken.
+  const slotFields = (slotData, nearLocked) => {
+    const slotsRemaining = Math.max(0, Number(slotData.free_slots_remaining) || 0);
+    const skipRemaining = Math.max(0, Math.min(slotsRemaining, Number(slotData.skip_slots_remaining ?? slotsRemaining) || 0));
+    const skipFull = slotsRemaining > 0 && skipRemaining === 0;
+    return {
+      freeAvailable: slotsRemaining > 0,
+      freeCount: slotData.free_count,
+      slotsRemaining,
+      skipRemaining,
+      nearLocked,
+      skipFull,
+      unlockRequired: nearLocked || skipFull, // badge-only date
+    };
   };
 
   // Free launches without a VERIFIED badge wait at least this many days; a
@@ -252,15 +258,10 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
     // Slot lookups in parallel — 10 sequential RPCs would feel sluggish.
     const dates = await Promise.all(candidates.map(async (c) => {
       const slotData = await fetchSlotAvailability(c.value);
-      const slotsRemaining = slotData.free_slots_remaining;
       return {
         ...c,
-        freeAvailable: slotsRemaining > 0,
         premiumAvailable: true,
-        freeCount: slotData.free_count,
-        totalCount: slotData.total_count,
-        slotsRemaining: slotsRemaining,
-        unlockRequired: c.value < minOpenDate, // badge-only date
+        ...slotFields(slotData, c.value < minOpenDate),
       };
     }));
 
@@ -276,10 +277,7 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
         const slotData = await fetchSlotAvailability(dateInfo.value);
         return {
           ...dateInfo,
-          freeCount: slotData.free_count,
-          totalCount: slotData.total_count,
-          slotsRemaining: slotData.free_slots_remaining,
-          freeAvailable: slotData.free_slots_remaining > 0
+          ...slotFields(slotData, dateInfo.nearLocked ?? dateInfo.unlockRequired),
         };
       })
     );
@@ -1188,6 +1186,11 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
           checkFreeStatus(); // re-sync the unlock checklist
           throw new Error('Almost there — upvote 3 products to unlock, then try again.');
         }
+        if (/FREE_BACKLINK_SLOTS_ONLY/i.test(msg)) {
+          checkFreeStatus();
+          refreshSlotAvailability();
+          throw new Error('The no-backlink slots for that day just filled up. Verify your SubmitHunt badge to launch that day, or pick another date.');
+        }
         if (/FREE_DELAY_REQUIRED/i.test(msg)) {
           checkFreeStatus(); // re-sync the badge state that drives the date grid
           throw new Error('Free launches without a verified backlink are scheduled at least 1 week out. Pick a later date, or verify your badge to launch sooner.');
@@ -2015,7 +2018,7 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
               ${formData.plan === 'free' && freeUnlocked ? html`
                 <div>
                   <h3 class="text-xl font-bold text-black mb-2">📅 Choose Your Launch Date</h3>
-                  <p class="text-gray-600 text-sm mb-4">Startups launch at 8 AM EST, Monday-Friday. Max 6 free slots per day. <span class="text-amber-700 font-medium">This-week dates need a verified badge — without one, launches wait at least 1 week.</span></p>
+                  <p class="text-gray-600 text-sm mb-4">Startups launch at 8 AM EST, Monday-Friday. From Dec 4 there are 10 free slots a day, and 5 of them are for makers with a verified badge. <span class="text-amber-700 font-medium">This-week dates need a verified badge — without one, launches wait at least 1 week.</span></p>
                   
                   ${loadingDates ? html`
                     <div class="flex items-center justify-center py-8">
@@ -2046,12 +2049,12 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
             : 'border-gray-300 bg-gray-200 cursor-not-allowed'
       }"
                             onClick=${isAvailable ? () => selectLaunchDate(date.value) : (isLockedNear ? () => setShowBadgeNudge(true) : null)}
-                            title=${isLockedNear ? 'Verify your badge to unlock this-week launch dates' : ''}
+                            title=${isLockedNear ? (date.nearLocked ? 'Verify your badge to unlock this-week launch dates' : 'The no-backlink slots are taken — verify your badge to launch this day') : ''}
                           >
                             <div class="text-xs font-bold ${isAvailable ? 'text-gray-600' : isLockedNear ? 'text-amber-700' : 'text-gray-400'}">${dayName}</div>
                             <div class="text-lg font-bold ${isSelected ? 'text-blue-700' : isAvailable ? 'text-black' : isLockedNear ? 'text-amber-800' : 'text-gray-400'}">${dateNum}</div>
                             <div class="text-xs ${isAvailable ? 'text-green-600' : isLockedNear ? 'text-amber-700' : 'text-red-500'} font-medium">
-                              ${date.freeAvailable ? (isLockedNear ? html`<i class="fas fa-lock text-[10px] mr-0.5"></i> Badge` : `${date.slotsRemaining} left`) : 'Full / Sold Out'}
+                              ${date.freeAvailable ? (isLockedNear ? html`<i class="fas fa-lock text-[10px] mr-0.5"></i> Badge` : `${badgeVerifiedStrict ? date.slotsRemaining : date.skipRemaining} left`) : 'Full / Sold Out'}
                             </div>
                           </div>
                         `;
@@ -2067,7 +2070,7 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
 
                   ${showBadgeNudge && !badgeVerifiedStrict ? html`
                     <div class="mb-3 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex flex-wrap items-center justify-between gap-2">
-                      <span><strong>That date needs a verified badge.</strong> Add our do-follow badge to your site (~2 min) to unlock this-week launches.</span>
+                      <span><strong>That date needs a verified badge.</strong> Add our do-follow badge to your site (~2 min) to unlock this-week launches and days whose no-backlink slots are taken.</span>
                       <button type="button" onClick=${scrollToBacklink} class="shrink-0 font-semibold underline underline-offset-2 hover:text-amber-900">Add the badge ↓</button>
                     </div>
                   ` : ''}
@@ -2267,7 +2270,8 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
       </div>
 
       ${showSlowLaneModal ? (() => {
-        const firstBadgeDate = availableLaunchDates.find(d => d.freeAvailable && d.unlockRequired);
+        // A verified badge can take any day with a free slot left.
+        const firstBadgeDate = availableLaunchDates.find(d => d.freeAvailable);
         const firstOpenDate = availableLaunchDates.find(d => d.freeAvailable && !d.unlockRequired);
         return html`
         <div class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50" onClick=${(e) => { if (e.target === e.currentTarget) setShowSlowLaneModal(false); }}>
@@ -2297,6 +2301,7 @@ export const SubmitStartupPage = ({ user, authLoading, onLoginRequired }) => {
                   <li><i class="fas fa-xmark text-red-400 mr-1.5"></i>No-follow link only</li>
                   <li><i class="fas fa-xmark text-red-400 mr-1.5"></i>No verified checkmark</li>
                   <li><i class="fas fa-clock text-amber-500 mr-1.5"></i>Waits at least 1 week</li>
+                  <li><i class="fas fa-users text-amber-500 mr-1.5"></i>Only 5 no-backlink slots a day</li>
                 </ul>
               </div>
             </div>

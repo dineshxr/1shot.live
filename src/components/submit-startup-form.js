@@ -45,6 +45,13 @@ export const SubmitStartupForm = ({ isOpen, onClose }) => {
     const supabase = supabaseClient();
     try {
       // Use the database function for accurate real-time data
+      // This legacy modal never verifies a badge, so its free launches use the
+      // day's no-backlink slots (max 5 of 10 from Dec 4) — count only those.
+      const status = await supabase.rpc('get_free_slot_status', { target_date: dateValue });
+      if (!status.error && status.data?.[0]) {
+        const st = status.data[0];
+        return { ...st, free_slots_remaining: Math.min(st.free_slots_remaining, st.skip_slots_remaining) };
+      }
       const { data, error } = await supabase.rpc('get_available_slots', { target_date: dateValue });
 
       if (error) {
@@ -1426,7 +1433,7 @@ export const SubmitStartupForm = ({ isOpen, onClose }) => {
                     Live
                   </span>
                 </div>
-                <p class="text-gray-600 text-sm mb-4">Startups launch at 8 AM PST, Monday-Friday. Max 6 free slots per day.</p>
+                <p class="text-gray-600 text-sm mb-4">Startups launch at 8 AM PST, Monday-Friday. From Dec 4, free launches without a verified badge share 5 slots a day.</p>
                 
                 ${loadingDates ? html`
                   <div class="flex items-center justify-center py-8">
@@ -1493,7 +1500,7 @@ export const SubmitStartupForm = ({ isOpen, onClose }) => {
                         <div class="text-sm text-blue-600">
                           ${(() => {
                 const selected = availableLaunchDates.find(d => d.value === formData.launchDate);
-                return selected ? `${selected.slotsRemaining} of 6 slots available` : '';
+                return selected ? `${selected.slotsRemaining} free slot${selected.slotsRemaining === 1 ? '' : 's'} left` : '';
               })()}
                         </div>
                       </div>
@@ -1512,7 +1519,7 @@ export const SubmitStartupForm = ({ isOpen, onClose }) => {
                     </div>
                     <div class="flex items-center gap-1">
                       <span class="inline-block w-3 h-3 rounded-full bg-gray-400"></span>
-                      <span>Full (6/6)</span>
+                      <span>Full</span>
                     </div>
                   </div>
                 `}
